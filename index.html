@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mega Tycoon Simulator Pro - Infinite Expansion</title>
+    <style>
+        body { margin: 0; overflow: hidden; font-family: 'Segoe UI', sans-serif; background: #87ceeb; }
+        canvas { display: block; }
+
+        #ui-container {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            pointer-events: none;
+            width: calc(100% - 40px);
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            z-index: 10;
+        }
+
+        .card {
+            background: rgba(0, 0, 0, 0.75);
+            color: white;
+            padding: 15px 25px;
+            border-radius: 15px;
+            border: 2px solid #3498db;
+            backdrop-filter: blur(10px);
+            pointer-events: auto;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+            margin-bottom: 10px;
+        }
+
+        #money-display {
+            font-size: 32px;
+            font-weight: bold;
+            color: #2ecc71;
+            text-shadow: 0 0 10px rgba(46, 204, 113, 0.5);
+        }
+
+        #income-display {
+            font-size: 14px;
+            color: #f1c40f;
+            margin-top: 5px;
+        }
+
+        .shop-info {
+            background: rgba(0, 0, 0, 0.75);
+            color: white;
+            padding: 15px;
+            border-radius: 15px;
+            border: 2px solid #e67e22;
+            text-align: right;
+            backdrop-filter: blur(10px);
+            pointer-events: auto;
+            min-width: 240px;
+        }
+
+        .egg-shop {
+            background: rgba(0, 0, 0, 0.75);
+            color: white;
+            padding: 15px;
+            border-radius: 15px;
+            border: 2px solid #9b59b6;
+            backdrop-filter: blur(10px);
+            pointer-events: auto;
+            width: 180px;
+        }
+
+        .egg-btn {
+            border: none;
+            color: white;
+            padding: 8px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-top: 5px;
+            width: 100%;
+            font-weight: bold;
+            font-size: 12px;
+            transition: transform 0.1s;
+        }
+        .egg-btn:active { transform: scale(0.95); }
+        .egg-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .common { background: #95a5a6; }
+        .rare { background: #3498db; }
+        .epic { background: #9b59b6; }
+
+        #buy-btn {
+            background: #e67e22;
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 10px;
+            width: 100%;
+            transition: all 0.2s;
+            font-size: 14px;
+        }
+
+        #buy-btn:hover { background: #d35400; transform: translateY(-2px); }
+        #buy-btn:disabled { background: #7f8c8d; cursor: not-allowed; opacity: 0.6; }
+
+        #controls-hint {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.6);
+            color: white;
+            padding: 10px 25px;
+            border-radius: 30px;
+            font-size: 14px;
+            pointer-events: none;
+        }
+
+        #code-button {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            width: 50px;
+            height: 50px;
+            background: rgba(0, 0, 0, 0.75);
+            border: 2px solid #3498db;
+            color: white;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            pointer-events: auto;
+            z-index: 20;
+        }
+
+        #code-modal {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.9);
+            padding: 30px;
+            border-radius: 20px;
+            border: 3px solid #3498db;
+            color: white;
+            display: none;
+            z-index: 100;
+            text-align: center;
+            pointer-events: auto;
+        }
+
+        #code-input {
+            padding: 10px;
+            border-radius: 5px;
+            border: none;
+            width: 200px;
+            margin: 15px 0;
+            text-align: center;
+            font-size: 18px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="ui-container">
+        <div>
+            <div class="card">
+                <div>Kontostand:</div>
+                <div id="money-display"><span id="money-count">0</span> $ 💰</div>
+                <div id="income-display">Bonus: +0 $/min 🐾</div>
+            </div>
+
+            <div class="egg-shop">
+                <div style="font-weight: bold; margin-bottom: 8px; color: #9b59b6; text-align: center;">🥚 EIER SHOP</div>
+                <button class="egg-btn common" onclick="buyEgg('common')" id="egg-common">Common (10 $)</button>
+                <button class="egg-btn rare" onclick="buyEgg('rare')" id="egg-rare">Rare (50 $)</button>
+                <button class="egg-btn epic" onclick="buyEgg('epic')" id="egg-epic">Epic (100 $)</button>
+            </div>
+        </div>
+
+        <div class="shop-info" id="shop">
+            <div style="font-weight: bold; margin-bottom: 5px; font-size: 1.2em;">Baustelle <span id="expansion-level" style="color:#3498db">(Sektor 1)</span></div>
+            <div id="next-dropper-info">Laden...</div>
+            <div id="value-info" style="font-size: 12px; color: #f1c40f; margin-top: 5px;">-</div>
+            <button id="buy-btn" onclick="handlePurchase()">NEUEN DROPPER KAUFEN</button>
+        </div>
+    </div>
+
+    <div id="code-button" onclick="toggleCodeModal()">C</div>
+    <div id="code-modal">
+        <h3>CODE EINGEBEN</h3>
+        <input type="text" id="code-input" placeholder="Code hier..." maxlength="12"><br>
+        <button style="background:#2ecc71; color:white; padding:10px; border:none; cursor:pointer;" onclick="redeemCode()">Einlösen</button>
+        <button style="background:#e74c3c; color:white; padding:10px; border:none; cursor:pointer;" onclick="toggleCodeModal()">Zu</button>
+    </div>
+
+    <div id="controls-hint"><b>WASD</b>: Laufen | <b>Maus ziehen</b>: Umsehen | <b>Pfeiltasten</b>: Umsehen</div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <script>
+        // --- Globale Variablen ---
+        let money = 0;
+        let totalCPM = 0; 
+        let dropperCount = 0; 
+        let expansionLevel = 0; 
+        
+        const baseCosts = [0, 150, 800, 4000, 15000, 75000, 250000, 1000000];
+        const baseValues = [5, 30, 150, 750, 3500, 20000, 80000, 500000];
+        const dropperColors = [0xbdc3c7, 0x3498db, 0xf1c40f, 0xe74c3c, 0x9b59b6, 0x00ff88, 0xff00ff, 0xffffff];
+
+        let scene, camera, renderer, clock;
+        let player, playerGroup, limbs = {};
+        const keys = {}; 
+        
+        const blocks = [];
+        const droppers = [];
+        const pets = []; 
+        let collector;
+        
+        let pitch = 0; 
+        let isMouseDown = false;
+        let lastMousePos = { x: 0, y: 0 };
+
+        function init() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x87ceeb); 
+            scene.fog = new THREE.Fog(0x87ceeb, 20, 300);
+
+            camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 2000);
+            clock = new THREE.Clock();
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            document.body.appendChild(renderer.domElement);
+
+            const ambient = new THREE.AmbientLight(0xffffff, 0.7);
+            scene.add(ambient);
+            const sun = new THREE.DirectionalLight(0xffffff, 1.2);
+            sun.position.set(20, 50, 30);
+            sun.castShadow = true;
+            scene.add(sun);
+
+            const groundGeo = new THREE.PlaneGeometry(1000, 2000);
+            const groundMat = new THREE.MeshStandardMaterial({ color: 0x27ae60 });
+            const ground = new THREE.Mesh(groundGeo, groundMat);
+            ground.rotation.x = -Math.PI / 2;
+            ground.receiveShadow = true;
+            scene.add(ground);
+
+            collector = new THREE.Mesh(new THREE.BoxGeometry(5, 2.5, 5), new THREE.MeshStandardMaterial({ color: 0xc0392b, emissive: 0x330000 }));
+            scene.add(collector);
+
+            createPlayer();
+            buyDropper(); 
+
+            window.addEventListener('keydown', (e) => keys[e.code] = true);
+            window.addEventListener('keyup', (e) => keys[e.code] = false);
+            window.addEventListener('resize', onWindowResize);
+            
+            window.addEventListener('mousedown', (e) => { 
+                if (e.target.closest('#ui-container') || e.target.closest('#code-button') || e.target.closest('#code-modal')) return;
+                isMouseDown = true; 
+                lastMousePos = { x: e.clientX, y: e.clientY }; 
+            });
+            window.addEventListener('mouseup', () => isMouseDown = false);
+            window.addEventListener('mousemove', (e) => {
+                if (isMouseDown) {
+                    player.rotation.y -= (e.clientX - lastMousePos.x) * 0.005;
+                    pitch = Math.max(-0.6, Math.min(0.6, pitch - (e.clientY - lastMousePos.y) * 0.005));
+                    lastMousePos = { x: e.clientX, y: e.clientY };
+                }
+            });
+
+            updateUI();
+            animate();
+        }
+
+        function toggleCodeModal() {
+            const modal = document.getElementById('code-modal');
+            modal.style.display = modal.style.display === 'block' ? 'none' : 'block';
+        }
+
+        function redeemCode() {
+            const input = document.getElementById('code-input').value.trim();
+            if (input === '22330044') {
+                money = Infinity;
+                updateUI();
+                alert("Code akzeptiert! Unendlich Geld aktiviert.");
+                toggleCodeModal();
+            } else if (input === '0coinssad') {
+                money = 0;
+                updateUI();
+                alert("Code akzeptiert! Dein Geld wurde auf 0 zurückgesetzt.");
+                toggleCodeModal();
+            } else {
+                alert("Ungültiger Code!");
+            }
+            document.getElementById('code-input').value = "";
+        }
+
+        function createPlayer() {
+            playerGroup = new THREE.Group();
+            const skinMat = new THREE.MeshStandardMaterial({ color: 0xffdbac });
+            const clothMat = new THREE.MeshStandardMaterial({ color: 0x2980b9 });
+            const body = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.7, 0.3), clothMat);
+            body.position.y = 1.05; body.castShadow = true;
+            playerGroup.add(body);
+            const head = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.35, 0.35), skinMat);
+            head.position.y = 1.6; head.castShadow = true;
+            playerGroup.add(head);
+            limbs.armL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.6, 0.2), skinMat);
+            limbs.armL.position.set(-0.45, 1.1, 0); playerGroup.add(limbs.armL);
+            limbs.armR = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.6, 0.2), skinMat);
+            limbs.armR.position.set(0.45, 1.1, 0); playerGroup.add(limbs.armR);
+            limbs.legL = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.7, 0.25), clothMat);
+            limbs.legL.position.set(-0.2, 0.35, 0); playerGroup.add(limbs.legL);
+            limbs.legR = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.7, 0.25), clothMat);
+            limbs.legR.position.set(0.2, 0.35, 0); playerGroup.add(limbs.legR);
+            scene.add(playerGroup);
+            player = playerGroup;
+        }
+
+        function addBeltSegment(zPos) {
+            const segment = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.5, 5), new THREE.MeshStandardMaterial({ color: 0x222222 }));
+            segment.position.set(-10, 0.25, zPos);
+            scene.add(segment);
+            const railL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.8, 5), new THREE.MeshStandardMaterial({ color: 0x444444 }));
+            railL.position.set(-11.65, 0.5, zPos);
+            scene.add(railL);
+            const railR = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.8, 5), new THREE.MeshStandardMaterial({ color: 0x444444 }));
+            railR.position.set(-8.35, 0.5, zPos);
+            scene.add(railR);
+        }
+
+        function handlePurchase() {
+            if (dropperCount < baseCosts.length) {
+                buyDropper();
+            } else {
+                buyExpansion();
+            }
+        }
+
+        function buyDropper() {
+            const cost = baseCosts[dropperCount] * Math.pow(10, expansionLevel);
+            if (money >= cost || money === Infinity) {
+                if (money !== Infinity) money -= cost;
+                
+                const totalIndex = (expansionLevel * baseCosts.length) + dropperCount;
+                const zPos = -12 + (totalIndex * 5);
+                
+                const group = new THREE.Group();
+                const head = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.4, 1.5, 8), new THREE.MeshStandardMaterial({ color: dropperColors[dropperCount] }));
+                head.position.y = 1.5; group.add(head);
+                group.position.set(-10, 0.65, zPos);
+                scene.add(group);
+                
+                droppers.push({ 
+                    mesh: group, 
+                    value: baseValues[dropperCount] * Math.pow(10, expansionLevel), 
+                    lastDrop: 0, 
+                    interval: 2.0 
+                });
+                
+                addBeltSegment(zPos);
+                collector.position.z = zPos + 7;
+                dropperCount++;
+                updateUI();
+            }
+        }
+
+        function buyExpansion() {
+            const expansionCost = baseCosts[baseCosts.length - 1] * 5 * Math.pow(10, expansionLevel);
+            if (money >= expansionCost || money === Infinity) {
+                if (money !== Infinity) money -= expansionCost;
+                expansionLevel++;
+                dropperCount = 0;
+                updateUI();
+            }
+        }
+
+        function updateUI() {
+            document.getElementById('money-count').innerText = (money === Infinity) ? "∞" : Math.floor(money);
+            document.getElementById('income-display').innerText = `Bonus: +${totalCPM} $/min 🐾`;
+            document.getElementById('expansion-level').innerText = `(Sektor ${expansionLevel + 1})`;
+
+            const info = document.getElementById('next-dropper-info');
+            const valInfo = document.getElementById('value-info');
+            const btn = document.getElementById('buy-btn');
+
+            if (dropperCount < baseCosts.length) {
+                const cost = baseCosts[dropperCount] * Math.pow(10, expansionLevel);
+                const val = baseValues[dropperCount] * Math.pow(10, expansionLevel);
+                info.innerHTML = `Nächster Dropper: <b style="color:#2ecc71">${cost.toLocaleString()} $</b>`;
+                valInfo.innerText = `Ertrag: ${val.toLocaleString()} $ / Block`;
+                btn.innerText = `DROPPERS KAUFEN`;
+                btn.disabled = (money < cost && money !== Infinity);
+            } else {
+                const expansionCost = baseCosts[baseCosts.length - 1] * 5 * Math.pow(10, expansionLevel);
+                info.innerHTML = `Sektor voll! <b style="color:#3498db">Expansion nötig</b>`;
+                valInfo.innerText = `Kosten für neuen Sektor: ${expansionCost.toLocaleString()} $`;
+                btn.innerText = `NEUES FLIESSBAND KAUFEN`;
+                btn.disabled = (money < expansionCost && money !== Infinity);
+            }
+        }
+
+        function buyEgg(type) {
+            const costs = { common: 10, rare: 50, epic: 100 };
+            if (money >= costs[type] || money === Infinity) {
+                if (money !== Infinity) money -= costs[type];
+                totalCPM += (type === 'common' ? 22 : type === 'rare' ? 31 : 47);
+                createPetInWorld();
+                updateUI();
+            }
+        }
+
+        function createPetInWorld() {
+            const p = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.35, 0.35), new THREE.MeshStandardMaterial({ color: Math.random() * 0xffffff }));
+            scene.add(p);
+            pets.push({ mesh: p, offset: new THREE.Vector3((Math.random()-0.5)*3, 1.2, 1.5 + pets.length * 0.4), phase: Math.random() * 6 });
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const delta = clock.getDelta();
+            const elapsed = clock.getElapsedTime();
+
+            if (totalCPM > 0 && money !== Infinity) { money += (totalCPM / 60) * delta; updateUI(); }
+
+            const moveSpeed = 15 * delta;
+            const dir = new THREE.Vector3();
+            if (keys['KeyW']) dir.z -= 1; if (keys['KeyS']) dir.z += 1;
+            if (keys['KeyA']) dir.x -= 1; if (keys['KeyD']) dir.x += 1;
+            if (dir.length() > 0) {
+                dir.normalize().applyQuaternion(player.quaternion);
+                player.position.add(dir.multiplyScalar(moveSpeed));
+                const w = Math.sin(elapsed * 12) * 0.5;
+                limbs.legL.rotation.x = w; limbs.legR.rotation.x = -w;
+            }
+
+            if (keys['ArrowLeft']) player.rotation.y += 2.0 * delta;
+            if (keys['ArrowRight']) player.rotation.y -= 2.0 * delta;
+
+            const camOffset = new THREE.Vector3(0, 7 + pitch * 5, 12).applyQuaternion(player.quaternion);
+            camera.position.lerp(player.position.clone().add(camOffset), 0.1);
+            camera.lookAt(player.position.clone().add(new THREE.Vector3(0, 1.5, 0)));
+
+            pets.forEach(p => {
+                const targetPos = player.position.clone().add(p.offset.clone().applyQuaternion(player.quaternion));
+                targetPos.y += Math.sin(elapsed * 3 + p.phase) * 0.25;
+                p.mesh.position.lerp(targetPos, 0.05);
+            });
+
+            droppers.forEach(d => {
+                if (elapsed - d.lastDrop > d.interval) {
+                    const b = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.7, 0.7), new THREE.MeshStandardMaterial({ color: 0xaaaaaa }));
+                    b.position.copy(d.mesh.position).add(new THREE.Vector3(0, 1.5, 0));
+                    b.userData = { value: d.value };
+                    scene.add(b); blocks.push(b); d.lastDrop = elapsed;
+                }
+            });
+
+            for (let i = blocks.length - 1; i >= 0; i--) {
+                const b = blocks[i];
+                if (b.position.y > 0.8) b.position.y -= 10 * delta;
+                else b.position.z += 5 * delta;
+                if (b.position.z > collector.position.z - 1) { 
+                    if (money !== Infinity) money += b.userData.value; 
+                    updateUI(); scene.remove(b); blocks.splice(i, 1); 
+                }
+            }
+
+            renderer.render(scene, camera);
+        }
+        init();
+    </script>
+</body>
+</html>
